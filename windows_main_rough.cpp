@@ -132,7 +132,7 @@ void heavyCarsScenario(){
     addCar('N', 2, 0, 300);
     addCar('N', 2, 0, 300);
     addCar('N', 3, 10, 300); //introducem o masina grea
-    for(int i = 0; i < 40; i++) addCar('N', 1, 20 + i*40, 300); 
+    for(int i = 0; i < 70; i++) addCar('N', 1, 20 + i*40, 300); 
     //masinile acestea vor trece inaintea masinii grele    
 }
 
