@@ -170,7 +170,7 @@ void randomScenario(int n){
 }
 
 void oppositeSidesScenario(){
-    for(int i = 0; i < 50; ++i) addCar('N', 1, i%15==13, i*30, 200);
+    for(int i = 0; i < 100; ++i) addCar('N', 1, i%15==13, i*30, 200);
     addCar('S', 1, false, 70, 200);
 }
 
@@ -178,16 +178,16 @@ void heavyCarsScenario(){
     addCar('N', 2, false, 0, 300);
     addCar('N', 2, false, 0, 300);
     addCar('N', 4, false, 10, 300);
-    for(int i = 0; i < 40; i++) addCar('N', 1, false, 20 + i*40, 300);     
+    for(int i = 0; i < 60; i++) addCar('N', 1, false, 20 + i*40, 300);     
 }
 
 //scenariu cu ambulante de parti opuse ale podului
 void ambScenario(){
-    for(int i = 0; i < 30; i++)
+    for(int i = 0; i < 60; i++)
         addCar(i%2 ? 'N' : 'S', 1 + i % 3, false, i*20, 150);
-    addCar('N', 3, true, 100, 150);
-    addCar('S', 2, true, 120, 150);
-    addCar('N', 1, true, 300, 150);
+    for(int i = 0; i < 10; i++)
+        addCar(i%2 ? 'N' : 'S', 3, true, 100 + i * 20, 150);
+    
 }
 
 int main(int argc, char** argv){
