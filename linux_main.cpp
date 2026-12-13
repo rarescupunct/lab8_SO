@@ -1,11 +1,12 @@
 //pentru varianta finala, am luat copy-paste codul din varianta initiala,
 //pentru a evidentia modificarile aduse pentru a rezolva toate cerintele
-
-#include<windows.h>
-#include<process.h>
-#include<cstdio>
-#include<cstring>
-#include<vector>
+#include <pthread.h>
+#include <unistd.h>
+#include <time.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
 
 const int W = 6;
 const int K = 5;
@@ -19,17 +20,17 @@ struct Car{
     unsigned arriveMs; //cand ajunge masina la pod
     unsigned crossMs; //cat dureaza sa treaca podul
     
-    long long reqN//flag setat de cel care o lasa pe podo; //al catelea request este masina
+    long long reqNo; //al catelea request este masina
     int oppPassed; //cate masini au trecut din directia opusa
     int samePassed; //cate masini au trecut din aceeasi directie
 
     pthread_cond_t event; //evenimentul pe care asteapta masina sa treaca podul
-    bool admitted;
+    bool admitted;//flag setat de cel care o lasa pe pod
 };
 
 
 //starea partajata
-pthread_mutex_t hMutex = ;
+pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 int carsOnBridge = 0;
 int weightOnBridge = 0;
 char dirOnBridge = 0;
@@ -37,19 +38,19 @@ long long nextReqNo = 0; //adaugat pentru a numara cererile
 std::vector<Car*> waiting;
 
 FILE* logFile;
-LARGE_INTEGER t0, freq;
+timspec t0;
 
 //functia de logging
 long long nowUs(){
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return (t.QuadPart - t0.QuadPart) * 1000000LL / freq.QuadPart;
+    timspec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (t.tv_sec - t0.tv_sec) * 1000000LL + (t.tv_nsec - t0.tv_nsec) / 1000;
 }
 
 void logEvent(const Car* c, const char* event){
     fprintf(logFile, "%lld %d %c %d %s %s %d\n",
-        nowUs(), c->id, c->dir, c->g, event,
-        (c->amb ? "AMB" : "NORM"), weightOnBridge);
+        nowUs(), c->id, c->dir, c->g,
+        (c->amb ? "AMB" : "NORM"), event, weightOnBridge);
 }
 
 //conditiile de intrare
@@ -107,7 +108,8 @@ void admit(){
             if(canEnter(car)){
                 waiting.erase(waiting.begin() + i);
                 enter(car);
-                SetEvent(car->event);
+                c->admitted = true;
+                pthread_cond_signal(&car->event);
                 progress = true;
                 break; //deoarece putem depasii, trebuie sa reluam verificarea de la start
             }
@@ -116,33 +118,34 @@ void admit(){
 }
 
 //firul unei masini
-unsigned __stdcall carThread(void* arg){
+void* carThread(void* arg){
     Car* c = (Car*)arg;
-    Sleep(c->arriveMs);
+    usleep(c->arriveMs * 1000); // Convert milliseconds to seconds
 
     //cerere de acces
-    WaitForSingleObject(hMutex, INFINITE);
+    pthread_mutex_lock(&mutex);
     c->reqNo = nextReqNo++;
     c->oppPassed = c->samePassed = 0;
     logEvent(c, "REQ");
     bool mustWait = !canEnter(c);
-    if(mustWait) waiting.push_back(c);
+    if(mustWait){
+        waiting.push_back(c);
+        while(!c->admitted)
+            pthread_cond_wait(&c->event, &mutex);
+    } 
     else enter(c);
-    ReleaseMutex(hMutex);
+    pthread_mutex_unlock(&mutex);
 
 
-    if(mustWait) WaitForSingleObject(c->event, INFINITE);
-
-    //traversare fara mutex
-    Sleep(c->crossMs);
+    usleep(c->crossMs * 1000); // Convert milliseconds to seconds
 
     //iesire
-    WaitForSingleObject(hMutex, INFINITE);
+    pthread_mutex_lock(&mutex);
     carsOnBridge--;
     weightOnBridge -= c->g;
     logEvent(c, "EXIT");
     admit();
-    ReleaseMutex(hMutex);
+    pthread_mutex_unlock(&mutex);
     return 0;
 }
 
@@ -150,9 +153,9 @@ unsigned __stdcall carThread(void* arg){
 
 std::vector<Car> cars;
 
-void addCar(int dir, int g, bool amb, DWORD arriveMs, DWORD crossMs){
+void addCar(int dir, int g, bool amb, unsigned arriveMs, unsigned crossMs){
     Car c;
-    c.id = (int)waiting.size() + 1;
+    c.id = (int)cars.size() + 1;
     c.dir = dir;
     c.g = g;
     c.amb = amb;
@@ -163,7 +166,7 @@ void addCar(int dir, int g, bool amb, DWORD arriveMs, DWORD crossMs){
 }
 
 void randomScenario(int n){
-    srand(GetTickCount());
+    srand((unsigned)time(NULL));
     for(int i = 0; i < n; ++i){
         addCar(rand()%2 ? 'N' : 'S', rand()%3 + 1, rand()%10 == 0, rand()%2000, 
         rand()%250 + 50);
@@ -205,30 +208,23 @@ int main(int argc, char** argv){
         return 1;
     }
 
-    hMutex = CreateMutex(NULL, FALSE, NULL);
-    if(!hMutex){
-        perror("CreateMutex");
-        return 1;
+
+    for(auto& c: cars)
+        c.event = pthread_cond_init(&c.cv, NULL);
+    
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    
+    std::vector<pthread_t> threads(cars.size());
+    for(size_t i = 0; i < cars.size(); i++){
+        pthread_create(&threads[i], NULL, carThread, &cars[i]);
     }
 
-    for(auto& c: cars)
-        c.event = CreateEvent(NULL, FALSE, FALSE, NULL);
-
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&t0);
-
-    std::vector<HANDLE> threads;
-    for(auto& c: cars)
-        threads.push_back((HANDLE)_beginthreadex(NULL, 0, carThread, &c, 0, NULL));
-
-
     for(auto h: threads){
-      WaitForSingleObject(h, INFINITE);
-      CloseHandle(h);  
+      pthread_join(h, NULL);
     } 
 
-    for(auto& c: cars) CloseHandle(c.event);
-    CloseHandle(hMutex);
+    for(auto& c: cars) pthread_cond_destroy(&c.cv);
+    pthread_mutex_destroy(&mutex);
     fclose(logFile);
     printf("Gata. %d masini, log in file\n", (int) cars.size());
     return 0;

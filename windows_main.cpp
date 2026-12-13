@@ -151,7 +151,7 @@ std::vector<Car> cars;
 
 void addCar(int dir, int g, bool amb, DWORD arriveMs, DWORD crossMs){
     Car c;
-    c.id = (int)waiting.size() + 1;
+    c.id = (int)cars.size() + 1;
     c.dir = dir;
     c.g = g;
     c.amb = amb;
