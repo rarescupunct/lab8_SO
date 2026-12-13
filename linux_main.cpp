@@ -38,11 +38,11 @@ long long nextReqNo = 0; //adaugat pentru a numara cererile
 std::vector<Car*> waiting;
 
 FILE* logFile;
-timspec t0;
+timespec t0;
 
 //functia de logging
 long long nowUs(){
-    timspec t;
+    timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (t.tv_sec - t0.tv_sec) * 1000000LL + (t.tv_nsec - t0.tv_nsec) / 1000;
 }
@@ -108,7 +108,7 @@ void admit(){
             if(canEnter(car)){
                 waiting.erase(waiting.begin() + i);
                 enter(car);
-                c->admitted = true;
+                car->admitted = true;
                 pthread_cond_signal(&car->event);
                 progress = true;
                 break; //deoarece putem depasii, trebuie sa reluam verificarea de la start
@@ -120,7 +120,7 @@ void admit(){
 //firul unei masini
 void* carThread(void* arg){
     Car* c = (Car*)arg;
-    usleep(c->arriveMs * 1000); // Convert milliseconds to seconds
+    usleep(c->arriveMs * 1000); // milisecunde -> microsecunde
 
     //cerere de acces
     pthread_mutex_lock(&mutex);
@@ -137,7 +137,7 @@ void* carThread(void* arg){
     pthread_mutex_unlock(&mutex);
 
 
-    usleep(c->crossMs * 1000); // Convert milliseconds to seconds
+    usleep(c->crossMs * 1000); // milisecunde -> microsecunde
 
     //iesire
     pthread_mutex_lock(&mutex);
@@ -153,7 +153,7 @@ void* carThread(void* arg){
 
 std::vector<Car> cars;
 
-void addCar(int dir, int g, bool amb, unsigned arriveMs, unsigned crossMs){
+void addCar(char dir, int g, bool amb, unsigned arriveMs, unsigned crossMs){
     Car c;
     c.id = (int)cars.size() + 1;
     c.dir = dir;
@@ -161,7 +161,7 @@ void addCar(int dir, int g, bool amb, unsigned arriveMs, unsigned crossMs){
     c.amb = amb;
     c.arriveMs = arriveMs;
     c.crossMs = crossMs;
-    c.event = NULL;
+    c.admitted = false;
     cars.push_back(c);
 }
 
@@ -210,7 +210,7 @@ int main(int argc, char** argv){
 
 
     for(auto& c: cars)
-        c.event = pthread_cond_init(&c.cv, NULL);
+        pthread_cond_init(&c.event, NULL);
     
     clock_gettime(CLOCK_MONOTONIC, &t0);
     
@@ -223,7 +223,7 @@ int main(int argc, char** argv){
       pthread_join(h, NULL);
     } 
 
-    for(auto& c: cars) pthread_cond_destroy(&c.cv);
+    for(auto& c: cars) pthread_cond_destroy(&c.event);
     pthread_mutex_destroy(&mutex);
     fclose(logFile);
     printf("Gata. %d masini, log in file\n", (int) cars.size());
