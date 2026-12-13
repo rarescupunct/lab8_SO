@@ -197,15 +197,7 @@ int main(int argc, char** argv){
     else if(!strcmp(mode, "ambulance")) ambScenario();
     else                            randomScenario(argc > 2 ? atoi(argv[2]) : 100);
 
-    if(!strcmp(mode, "random")){
-        logFile = fopen("random_bridge.log", "w");
-    }else if(!strcmp(mode, "opposite")){
-        logFile = fopen("opposite_bridge.log", "w");
-    } else if(!strcmp(mode, "ambulance")){
-        logFile = fopen("ambulance_bridge.log", "w");
-    } else {
-        logFile = fopen("heavy_bridge.log", "w");
-    }
+    logFile = fopen("bridge.log", "w");
     
     if(!logFile){
         perror("bridge.log");
