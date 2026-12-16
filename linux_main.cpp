@@ -182,12 +182,12 @@ void heavyCarsScenario(){
     addCar('N', 2, false, 0, 300);
     addCar('N', 2, false, 0, 300);
     addCar('N', 4, false, 10, 300);
-    for(int i = 0; i < 40; i++) addCar('N', 1, false, 20 + i*40, 300);     
+    for(int i = 0; i < 200; i++) addCar('N', 1, false, 20 + i*40, 300);     
 }
 
 //scenariu cu ambulante de parti opuse ale podului
 void ambScenario(){
-    for(int i = 0; i < 30; i++)
+    for(int i = 0; i < 100; i++)
         addCar(i%2 ? 'N' : 'S', 1 + i % 3, false, i*20, 150);
     addCar('N', 3, true, 100, 150);
     addCar('S', 2, true, 120, 150);
